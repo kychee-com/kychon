@@ -117,6 +117,41 @@ describe('middleware', () => {
     expect(ssrConfigLookup).toHaveBeenCalledOnce();
   });
 
+  it('answers a sweep of unknown paths from one read, each reaching the 404 route', async () => {
+    ssrConfigLookup.mockResolvedValue({ status: 'ok', value: { '/Classified-Ads': '/classifieds' } });
+    const onRequest = await loadMiddleware();
+    const next = vi.fn(async () => new Response('not found', { status: 404 }));
+
+    const junk = ['/.git/config', '/.env', '/.svn/entries', '/wp-content/plugins/x.php', '/CVS/Root', '/env.js'];
+    for (const path of junk) {
+      const { context, redirect } = makeContext(`http://internal${path}`, {
+        isPrerendered: false,
+        routePattern: '/[...alias]',
+      });
+      const response = await onRequest(context, next);
+      expect(response.status, path).toBe(404);
+      expect(redirect).not.toHaveBeenCalled();
+    }
+
+    expect(ssrConfigLookup).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(junk.length);
+  });
+
+  it('makes no read for unknown paths while a failed read backs off', async () => {
+    vi.useFakeTimers();
+    ssrConfigLookup.mockResolvedValue({ status: 'error' });
+    const onRequest = await loadMiddleware();
+    const next = vi.fn(async () => new Response('not found', { status: 404 }));
+
+    for (const path of ['/.git/config', '/.env', '/wp-login.php']) {
+      const { context } = makeContext(`http://internal${path}`, { isPrerendered: false, routePattern: '/[...alias]' });
+      expect((await onRequest(context, next)).status).toBe(404);
+    }
+
+    expect(ssrConfigLookup).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(3);
+  });
+
   it('does not cache a failed read: falls through, then retries after the backoff (kychon#226)', async () => {
     vi.useFakeTimers();
     ssrConfigLookup.mockResolvedValueOnce({ status: 'error' });

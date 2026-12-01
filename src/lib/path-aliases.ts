@@ -1,6 +1,6 @@
 // Source-path alias resolution for copied websites. The porter seeds a
 // `path_aliases` site_config map (source path -> port route); the
-// `[...alias].astro` catch-all resolves it per request and 301s.
+// middleware reads it once per container, resolves each request and 301s.
 //
 // Inbound links and the concierge parity harness hit source paths in their
 // ORIGINAL casing (e.g. `/event-6730883/JoinWaitlist`, `/Tournament-Standings`)

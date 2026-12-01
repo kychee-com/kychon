@@ -144,8 +144,8 @@ export interface SsrConfigParams {
 /**
  * Read one public `site_config` value per request. Returns the raw JSONB
  * value or `null` when the key is absent, non-public, or the gateway call
- * fails. Used by `[...alias].astro` to resolve copied-site source-path
- * aliases.
+ * fails. Every call is a Capability API call and a database read, so a route
+ * that any unknown path can reach must not call it per request.
  */
 export async function ssrConfigValue<T = unknown>(params: SsrConfigParams): Promise<T | null> {
   const result = await ssrConfigLookup<T>(params);

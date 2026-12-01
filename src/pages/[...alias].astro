@@ -1,27 +1,15 @@
 ---
-import { ssrConfigValue } from '../lib/ssr-api';
-import { resolvePathAlias } from '../lib/path-aliases';
-
 export const prerender = false;
 
-// Source-path alias resolver for copied websites. Ported pages
-// are emitted as single-segment slug routes (`/gr-news-13604666`), but the
-// source site's inbound links and the concierge parity harness expect the
-// original nested paths (`/gr-news/13604666`) to keep working. The porter
-// seeds a `path_aliases` site_config map (publicly visible category) from
-// source path → port path; this rest-param route — lowest Astro precedence,
-// so it only sees otherwise-unmatched requests — 301s matched paths and
-// serves a minimal noindex 404 for everything else. Matching is
-// case-insensitive: inbound paths keep their source casing while seeded
-// keys are lowercased slug routes.
-const host = Astro.request.headers.get('host') ?? Astro.url.host;
-const aliases = await ssrConfigValue<Record<string, unknown>>({ key: 'path_aliases', host });
-const target = resolvePathAlias(aliases, Astro.url.pathname);
-
-if (target) {
-  return Astro.redirect(target, 301);
-}
-
+// The page for a path the portal does not have. A rest-param route has the
+// lowest Astro precedence, so it only sees otherwise-unmatched requests.
+//
+// It reads nothing. A copied site's source paths (`path_aliases`) are resolved
+// by `src/middleware.ts`, which runs before this route for every request it
+// could see and redirects a match; a request that reaches here is not one.
+// Reading the map again here cost a Capability API call and a database read on
+// every unknown path, so a scanner asking for `/.git/config`, `/.env` and the
+// like put that load on the API several times a second.
 Astro.response.status = 404;
 ---
 

@@ -6,17 +6,18 @@ import { resolveRequestAlias } from './lib/path-aliases';
 import { ssrTimingHeader, startSsrTiming } from './lib/ssr-timing';
 
 /**
- * Copied-site path-alias resolver.
+ * Copied-site path-alias resolver, and the only one: it resolves
+ * `path_aliases` (source path → port path) and 301s a match. The catch-all
+ * `[...alias].astro` reads nothing and only answers 404, so a request for a
+ * path the portal does not have costs no API call once this container holds
+ * the map.
  *
- * `[...alias].astro` resolves `path_aliases` (source path → port path) and
- * 301s, but as a rest-param route it has the LOWEST Astro precedence — so a
- * single-segment inbound path like `/Classified-Ads` is claimed by the
- * higher-precedence `[customPage].astro` (a named `[param]` route). That route
- * is `prerender=true` with a `getStaticPaths` allow-list, so an unknown slug
- * never runs its body — Astro just serves the built-in 404 and `[...alias]`
- * never sees the request. Relying on `[...alias].astro` alone would 404
- * single-segment aliases (the common case — capitalized source slugs mapping
- * to lowercase port slugs) even though nested-path aliases work.
+ * A route could not do this job. A rest-param route has the LOWEST Astro
+ * precedence, so a single-segment inbound path like `/Classified-Ads` is
+ * claimed by the higher-precedence `[customPage].astro` (a named `[param]`
+ * route). That route is `prerender=true` with a `getStaticPaths` allow-list,
+ * so an unknown slug never runs its body: Astro serves the built-in 404 and
+ * the catch-all never sees the request.
  *
  * Middleware runs BEFORE route matching, so resolving aliases here sidesteps
  * route precedence entirely and covers single- and multi-segment alike. Real
